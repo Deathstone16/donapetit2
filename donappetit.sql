@@ -70,7 +70,7 @@ CREATE TABLE productos (
   id_productos INT(11) NOT NULL AUTO_INCREMENT COMMENT 'ID producto.',
   create_at    DATETIME NOT NULL COMMENT 'Creación.',
   update_at    DATETIME NOT NULL COMMENT 'Última mod.',
-  comentario   VARCHAR(255) NOT NULL COMMENT 'Marca, empaque, etc.',
+  descripcion  VARCHAR(255) NOT NULL COMMENT 'Marca, empaque, etc.',
   PRIMARY KEY (id_productos)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
@@ -302,9 +302,15 @@ ALTER TABLE direcciones
   ADD COLUMN IF NOT EXISTS provincia     VARCHAR(50)  NOT NULL DEFAULT '',
   ADD COLUMN IF NOT EXISTS codigo_postal VARCHAR(10)  NOT NULL DEFAULT '';
 
+ALTER TABLE productos
+  CHANGE COLUMN IF EXISTS comentario descripcion VARCHAR(255) NOT NULL COMMENT 'Marca, empaque, etc.';
+
+ALTER TABLE stock_productos
+  CHANGE COLUMN IF EXISTS comentarios descripcion VARCHAR(255) NOT NULL DEFAULT '';
+
 ALTER TABLE stock_productos
   ADD COLUMN IF NOT EXISTS fecha_vencimiento DATE NULL,
-  ADD COLUMN IF NOT EXISTS comentarios VARCHAR(255) NOT NULL DEFAULT '';
+  ADD COLUMN IF NOT EXISTS descripcion VARCHAR(255) NOT NULL DEFAULT '';
 
 ALTER TABLE codigo_verificacion
   ADD COLUMN IF NOT EXISTS codigo   VARCHAR(255) NOT NULL DEFAULT '',

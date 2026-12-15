@@ -23,7 +23,7 @@ $e = static fn($v): string => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
         <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
             <table class="min-w-full divide-y divide-slate-200 text-sm">
                 <thead class="bg-slate-50 text-left text-xs uppercase text-slate-500">
-                    <tr><th class="px-4 py-3">Producto</th><th class="px-4 py-3">Categoria</th><th class="px-4 py-3">Cantidad</th><th class="px-4 py-3">Vence</th><th class="px-4 py-3">Comentarios</th><th class="px-4 py-3 text-right">Acciones</th></tr>
+                    <tr><th class="px-4 py-3">Producto</th><th class="px-4 py-3">Categoria</th><th class="px-4 py-3">Cantidad</th><th class="px-4 py-3">Vence</th><th class="px-4 py-3">Descripcion</th><th class="px-4 py-3 text-right">Acciones</th></tr>
                 </thead>
                 <tbody class="divide-y divide-slate-200">
                     <?php foreach ($items as $item): ?>
@@ -32,7 +32,7 @@ $e = static fn($v): string => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
                             <td class="px-4 py-3"><?php echo $e($item['categoria']); ?></td>
                             <td class="px-4 py-3"><?php echo $e($item['cantidad'] . ' ' . $item['unidad']); ?></td>
                             <td class="px-4 py-3"><?php echo $item['fecha_vencimiento'] ? $e(date('d/m/Y', strtotime($item['fecha_vencimiento']))) : '-'; ?></td>
-                            <td class="px-4 py-3"><?php echo $e($item['comentarios']); ?></td>
+                            <td class="px-4 py-3"><?php echo $e($item['descripcion']); ?></td>
                             <td class="px-4 py-3 text-right">
                                 <a class="mr-3 text-amber-600 hover:underline" href="index.php?controller=Producto&action=edit&id=<?php echo (int)$item['id_stock']; ?>">Editar</a>
                                 <form class="inline" method="post" action="index.php?controller=Producto&action=destroy" onsubmit="return confirm('Eliminar producto?')">

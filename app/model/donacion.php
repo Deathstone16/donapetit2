@@ -107,7 +107,7 @@ class Donacion extends Model {
         $productPk = $this->productTableHas('id_producto') ? 'id_producto' : 'id_productos';
 
         $labelCandidate = null;
-        foreach (['nom_producto', 'nombre', 'comentario'] as $candidate) {
+        foreach (['nom_producto', 'nombre', 'descripcion'] as $candidate) {
             if ($this->productTableHas($candidate)) {
                 $labelCandidate = $candidate;
                 break;

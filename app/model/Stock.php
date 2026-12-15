@@ -12,7 +12,7 @@ class Stock extends Model
     protected string $table = 'stock_productos';
     protected string $pk = 'id_stock';
 
-    private const BASE = 'SELECT s.*, p.comentario AS detalle_producto, d.nom_comercial, u.Latitud, u.Longitud
+    private const BASE = 'SELECT s.*, p.descripcion AS detalle_producto, d.nom_comercial, u.Latitud, u.Longitud
         FROM stock_productos s
         JOIN productos p ON p.id_productos = s.id_producto
         JOIN donante d ON d.id_usu_donante = s.id_donante

@@ -24,7 +24,7 @@ class AdminController extends Controller
             'unidad' => $item['unidad'],
             'cantidad' => $item['cantidad'],
             'fecha_vencimiento' => $item['fecha_vencimiento'],
-            'comentarios' => $item['comentarios'],
+            'descripcion' => $item['descripcion'],
             'estado' => $item['cantidad'] > 0 ? 'DISPONIBLE' : 'AGOTADO',
         ], (new Stock())->listado());
         $normalizados = array_map([$this, 'normalizeProducto'], $productos);
@@ -106,7 +106,7 @@ class AdminController extends Controller
             'cantidad' => $cantidad,
             'estado' => $estado,
             'estado_label' => $estadoRaw !== '' ? $estadoRaw : 'Sin estado',
-            'comentarios' => trim((string)($producto['comentarios'] ?? '')),
+            'descripcion' => trim((string)($producto['descripcion'] ?? '')),
             'fecha_vencimiento' => $fecha,
             'fecha_vencimiento_raw' => $fechaRaw,
             'fecha_vencimiento_label' => $fecha instanceof \DateTimeImmutable ? $fecha->format('d/m/Y') : 'Sin fecha',
@@ -136,7 +136,7 @@ class AdminController extends Controller
             'status_key' => $this->resolveStatusKey($producto['estado']),
             'fecha_vencimiento' => $producto['fecha_vencimiento_label'],
             'fecha_vencimiento_sort' => $producto['fecha_vencimiento_sort'],
-            'comentarios' => $producto['comentarios'],
+            'descripcion' => $producto['descripcion'],
             'url_show' => 'index.php?controller=Producto&action=catalogo',
             'url_edit' => 'index.php?controller=Producto&action=catalogo',
         ];

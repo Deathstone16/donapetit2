@@ -141,7 +141,7 @@ class ProductoController extends Controller
             'id_producto' => $producto['id_producto'],
             'cantidad' => $cantidad,
             'fecha_vencimiento' => $vencimiento,
-            'comentarios' => mb_substr(trim((string)($_POST['comentarios'] ?? '')), 0, 255),
+            'descripcion' => mb_substr(trim((string)($_POST['descripcion'] ?? '')), 0, 255),
             'update_at' => date('Y-m-d H:i:s'),
         ];
 

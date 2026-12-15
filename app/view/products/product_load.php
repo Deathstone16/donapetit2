@@ -28,8 +28,8 @@ $campo = 'mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text
             <label class="block text-sm font-medium">Fecha de vencimiento
                 <input name="vencimiento" type="date" min="<?php echo date('Y-m-d'); ?>" required value="<?php echo $e($item['fecha_vencimiento'] ?? ''); ?>" class="<?php echo $campo; ?>">
             </label>
-            <label class="block text-sm font-medium">Comentarios (opcional)
-                <textarea name="comentarios" maxlength="255" rows="3" class="<?php echo $campo; ?>"><?php echo $e($item['comentarios'] ?? ''); ?></textarea>
+            <label class="block text-sm font-medium">Descripcion (opcional)
+                <textarea name="descripcion" maxlength="255" rows="3" class="<?php echo $campo; ?>"><?php echo $e($item['descripcion'] ?? ''); ?></textarea>
             </label>
 
             <button class="rounded-lg bg-emerald-600 px-4 py-2 font-medium text-white hover:bg-emerald-700">Guardar</button>

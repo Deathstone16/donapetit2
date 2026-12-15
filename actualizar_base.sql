@@ -9,9 +9,15 @@ ALTER TABLE direcciones
   ADD COLUMN IF NOT EXISTS provincia     VARCHAR(50)  NOT NULL DEFAULT '',
   ADD COLUMN IF NOT EXISTS codigo_postal VARCHAR(10)  NOT NULL DEFAULT '';
 
+ALTER TABLE productos
+  CHANGE COLUMN IF EXISTS comentario descripcion VARCHAR(255) NOT NULL COMMENT 'Marca, empaque, etc.';
+
+ALTER TABLE stock_productos
+  CHANGE COLUMN IF EXISTS comentarios descripcion VARCHAR(255) NOT NULL DEFAULT '';
+
 ALTER TABLE stock_productos
   ADD COLUMN IF NOT EXISTS fecha_vencimiento DATE NULL,
-  ADD COLUMN IF NOT EXISTS comentarios VARCHAR(255) NOT NULL DEFAULT '';
+  ADD COLUMN IF NOT EXISTS descripcion VARCHAR(255) NOT NULL DEFAULT '';
 
 ALTER TABLE codigo_verificacion
   ADD COLUMN IF NOT EXISTS codigo   VARCHAR(255) NOT NULL DEFAULT '',
