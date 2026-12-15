@@ -42,7 +42,7 @@ $loginUrl = $loginUrl ?? '#';
                 </div>
                 <div class="sm:col-span-2">
                     <label class="text-sm font-medium text-slate-700" for="password">Contrasena</label>
-                    <input id="password" name="password" type="password" required autocomplete="new-password"
+                    <input id="password" name="password" type="password" required autocomplete="new-password" minlength="8"
                         class="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
                 </div>
             </div>
@@ -85,6 +85,29 @@ $loginUrl = $loginUrl ?? '#';
                 </label>
             </fieldset>
 
+            <?php
+            $grupos = [
+                'contacto' => ['telefono' => ['Telefono', 50]],
+                'donante' => ['nom_comercial' => ['Nombre comercial', 255], 'CUIT' => ['CUIT', 20]],
+                'receptor' => [
+                    'nom_institucion' => ['Nombre de la institucion', 255],
+                    'num_renacom' => ['Numero de RENACOM', 50],
+                    'responsable' => ['Responsable', 50],
+                ],
+            ];
+            ?>
+            <?php foreach ($grupos as $grupo => $campos): ?>
+                <fieldset class="space-y-4" data-grupo="<?php echo $grupo; ?>">
+                    <?php foreach ($campos as $nombre => [$etiqueta, $largo]): ?>
+                        <div>
+                            <label class="text-sm font-medium text-slate-700" for="<?php echo $nombre; ?>"><?php echo $etiqueta; ?></label>
+                            <input id="<?php echo $nombre; ?>" name="<?php echo $nombre; ?>" type="text" maxlength="<?php echo $largo; ?>" required
+                                class="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                        </div>
+                    <?php endforeach; ?>
+                </fieldset>
+            <?php endforeach; ?>
+
             <button type="submit" class="w-full rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white shadow-md shadow-indigo-500/30 transition hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400">
                 Registrarse
             </button>
@@ -100,6 +123,21 @@ $loginUrl = $loginUrl ?? '#';
 </section>
 
 <script>
+// Muestra solo los campos del rol elegido; los ocultos no se envian ni se exigen.
+function mostrarCamposDelRol() {
+    var elegido = document.querySelector('input[name="rol"]:checked');
+    ['donante', 'receptor'].forEach(function (rol) {
+        var grupo = document.querySelector('[data-grupo="' + rol + '"]');
+        var activo = !!elegido && elegido.value === rol;
+        grupo.hidden = !activo;
+        grupo.disabled = !activo;
+    });
+}
+document.querySelectorAll('input[name="rol"]').forEach(function (radio) {
+    radio.addEventListener('change', mostrarCamposDelRol);
+});
+mostrarCamposDelRol();
+
 if (navigator.geolocation) {
     navigator.geolocation.getCurrentPosition(function (pos) {
         document.getElementById('latitud').value = pos.coords.latitude;

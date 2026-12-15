@@ -82,8 +82,8 @@ class AuthController extends Controller
         $rol = (string)($_POST['rol'] ?? '');
         $direccion = trim((string)($_POST['calle'] ?? ''));
 
-        if ($nombre === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || $password === '') {
-            $this->volverConError('register', 'Completá nombre, un email válido y contraseña.');
+        if ($nombre === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($password) < 8) {
+            $this->volverConError('register', 'Completá nombre, un email válido y una contraseña de al menos 8 caracteres.');
         }
 
         // El rol admin no se puede elegir desde el formulario.
@@ -95,6 +95,20 @@ class AuthController extends Controller
             $this->volverConError('register', 'En "Calle y numero" poné la calle seguida del número, por ejemplo: San Martin 123.');
         }
 
+        $telefono = trim((string)($_POST['telefono'] ?? ''));
+        $campos = $rol === 'donante'
+            ? ['nom_comercial', 'CUIT']
+            : ['nom_institucion', 'num_renacom', 'responsable'];
+        $perfil = [];
+
+        foreach ($campos as $campo) {
+            $perfil[$campo] = trim((string)($_POST[$campo] ?? ''));
+        }
+
+        if ($telefono === '' || in_array('', $perfil, true)) {
+            $this->volverConError('register', 'Completá el teléfono y los datos de tu rol.');
+        }
+
         $usuarios = new Usuario();
 
         if ($usuarios->findByEmail($email)) {
@@ -102,13 +116,12 @@ class AuthController extends Controller
         }
 
         // Si no se permitió la ubicación, o llega un valor fuera de rango, se guarda 0.
-        $latitud = filter_var($_POST['latitud'] ?? '', FILTER_VALIDATE_FLOAT, ['options' => ['min_range' => -90, 'max_range' => 90]]);
-        $longitud = filter_var($_POST['longitud'] ?? '', FILTER_VALIDATE_FLOAT, ['options' => ['min_range' => -180, 'max_range' => 180]]);
+        $latitud = Usuario::coordenada($_POST['latitud'] ?? '', 90) ?? 0.0;
+        $longitud = Usuario::coordenada($_POST['longitud'] ?? '', 180) ?? 0.0;
 
         $id = $usuarios->registrar(
             $nombre, $email, $password, $rol, $partes[1], (int)$partes[2],
-            $latitud === false ? 0.0 : $latitud,
-            $longitud === false ? 0.0 : $longitud
+            $latitud, $longitud, $telefono, $perfil
         );
 
         $this->iniciarSesion($id, $nombre, $rol);

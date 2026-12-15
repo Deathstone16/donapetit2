@@ -51,10 +51,45 @@
       });
     }
 
-    // Placeholder background for map container
+    // Mapa real con Leaflet y OpenStreetMap
     var mapBox = qs('#map');
-    if (mapBox) {
-      mapBox.style.background = 'repeating-linear-gradient(45deg, #e2e8f0, #e2e8f0 10px, #edf2f7 10px, #edf2f7 20px)';
+    if (mapBox && window.L && config.center) {
+      var centro = [config.center.lat, config.center.lng];
+      var map = L.map(mapBox).setView(centro, config.zoom || 14);
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap'
+      }).addTo(map);
+
+      if (config.tieneUbicacion) {
+        L.marker(centro).addTo(map).bindPopup('Tu ubicacion');
+        var circulo = L.circle(centro, { radius: radius * 1000 }).addTo(map);
+        if (radiusInput) {
+          radiusInput.addEventListener('input', function () {
+            circulo.setRadius(Number(this.value) * 1000);
+          });
+        }
+      }
+    }
+
+    var boton = qs('#usar-ubicacion');
+    if (boton) {
+      boton.addEventListener('click', function () {
+        var estado = qs('#estado-ubicacion');
+        if (!navigator.geolocation) {
+          estado.textContent = 'Este navegador no permite obtener la ubicacion.';
+          return;
+        }
+        estado.textContent = 'Buscando tu ubicacion...';
+        navigator.geolocation.getCurrentPosition(function (pos) {
+          var form = qs('#form-ubicacion');
+          form.elements.latitud.value = pos.coords.latitude;
+          form.elements.longitud.value = pos.coords.longitude;
+          form.submit();
+        }, function () {
+          estado.textContent = 'No se pudo obtener la ubicacion. Revisa el permiso del navegador.';
+        });
+      });
     }
   }
 

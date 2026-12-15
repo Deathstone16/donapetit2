@@ -16,6 +16,7 @@ if ($menuSections === null) {
                 ['label' => 'Inicio', 'url' => 'index.php?controller=Home&action=index'],
                 ['label' => 'Mis productos', 'url' => 'index.php?controller=Producto&action=index'],
                 ['label' => 'Registrar disponibilidad', 'url' => 'index.php?controller=Producto&action=create'],
+                ['label' => 'Mapa', 'url' => 'index.php?controller=Map&action=index'],
             ],
             'Admin' => [
                 ['label' => 'Panel principal', 'url' => 'index.php?controller=Admin&action=principal'],
@@ -23,6 +24,7 @@ if ($menuSections === null) {
                 ['label' => 'Estadisticas', 'url' => 'index.php?controller=Home&action=statics'],
             ],
             'Cuenta' => [
+                ['label' => 'Cambiar contrasena', 'url' => 'index.php?controller=Cuenta&action=cambiarPassword'],
                 ['label' => 'Cerrar sesion', 'url' => 'index.php?controller=Auth&action=logout'],
             ],
         ];

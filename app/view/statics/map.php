@@ -34,7 +34,18 @@ $mapDataJson = htmlspecialchars(json_encode($mapConfig, JSON_UNESCAPED_UNICODE |
         <div class="space-y-6">
             <section class="rounded-3xl border border-slate-200 bg-white p-6 shadow-xl shadow-slate-900/5">
                 <p class="text-sm font-semibold text-slate-700">Negocios cercanos</p>
-                <div id="map" class="mt-4 h-96 w-full rounded-2xl bg-slate-100"></div>
+                <div id="map" class="relative z-0 mt-4 h-96 w-full rounded-2xl bg-slate-100"></div>
+
+                <form method="post" action="index.php?controller=Map&action=guardarUbicacion" id="form-ubicacion" class="mt-4">
+                    <input type="hidden" name="latitud">
+                    <input type="hidden" name="longitud">
+                    <button type="button" id="usar-ubicacion" class="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">
+                        Usar mi ubicacion actual
+                    </button>
+                    <p id="estado-ubicacion" class="mt-2 text-sm text-slate-500">
+                        <?php echo !empty($mapConfig['tieneUbicacion']) ? 'El mapa muestra tu ubicacion guardada.' : 'Todavia no guardaste tu ubicacion.'; ?>
+                    </p>
+                </form>
             </section>
 
             <section class="rounded-3xl border border-slate-200 bg-white p-6 shadow-xl shadow-slate-900/5">
@@ -86,4 +97,7 @@ $mapDataJson = htmlspecialchars(json_encode($mapConfig, JSON_UNESCAPED_UNICODE |
     </div>
 </section>
 
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>#map * { transition: none }</style>
+<script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script defer src="/donapetit2/public/assets/js/map_explorer.js"></script>

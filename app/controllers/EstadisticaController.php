@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-require_once __DIR__ . '/../model/Estadistica.php';
+require_once __DIR__ . '/../model/estadistica.php';
 require_once __DIR__ . '/controller.php';
 
 class EstadisticaController extends Controller

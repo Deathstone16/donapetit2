@@ -49,14 +49,27 @@ class Usuario extends Model {
 
     /**
      * Registra un usuario y su dirección en una sola transacción.
-     * El formulario todavía no pide teléfono: se guarda vacío.
+     * $perfil son las columnas propias de la tabla 'donante' o 'receptor'.
      */
-    public function registrar(string $nombre, string $email, string $password, string $rol, string $calle, int $numero, float $lat = 0, float $lng = 0): int {
+    public function registrar(string $nombre, string $email, string $password, string $rol, string $calle, int $numero, float $lat, float $lng, string $telefono, array $perfil): int {
         self::initDb();
         self::$db->beginTransaction();
 
         try {
-            $id = (int)$this->crear($nombre, $email, $password, $rol, '', $lat, $lng, '1');
+            $id = (int)$this->crear($nombre, $email, $password, $rol, $telefono, $lat, $lng, '1');
+
+            // La tabla y la clave salen de esta lista fija, nunca del formulario.
+            [$tabla, $clave] = $rol === 'donante'
+                ? ['donante', 'id_usu_donante']
+                : ['receptor', 'id_usu_receptor'];
+            $columnas = array_merge([$clave => $id], $perfil);
+
+            self::$db->prepare(sprintf(
+                'INSERT INTO %s (%s) VALUES (%s)',
+                $tabla,
+                implode(',', array_keys($columnas)),
+                implode(',', array_fill(0, count($columnas), '?'))
+            ))->execute(array_values($columnas));
 
             $stmt = self::$db->prepare(
                 'INSERT INTO direcciones (id_usuario_direcc, nom_calle, num_calle) VALUES (?, ?, ?)'
@@ -70,6 +83,22 @@ class Usuario extends Model {
         }
 
         return $id;
+    }
+
+    /**
+     * Guarda una contraseña nueva, encriptada.
+     */
+    public function cambiarPassword(int $id, string $password): bool {
+        return $this->update($id, ['Contraseña' => password_hash($password, PASSWORD_BCRYPT)]);
+    }
+
+    /**
+     * Valida una coordenada recibida del navegador. Devuelve null si no sirve.
+     */
+    public static function coordenada($valor, int $maximo): ?float {
+        $numero = filter_var($valor, FILTER_VALIDATE_FLOAT);
+
+        return $numero !== false && abs($numero) <= $maximo ? $numero : null;
     }
 
     /**
