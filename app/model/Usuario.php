@@ -1,5 +1,5 @@
 <?php
-require_once "Model.php";
+require_once __DIR__ . '/model.php';
 
 /**
  * Modelo Usuario para la tabla 'usuarios'.
@@ -45,6 +45,31 @@ class Usuario extends Model {
             'Longitud'    => $lng,
             'activo'      => $activo
         ]);
+    }
+
+    /**
+     * Registra un usuario y su dirección en una sola transacción.
+     * El formulario todavía no pide teléfono: se guarda vacío.
+     */
+    public function registrar(string $nombre, string $email, string $password, string $rol, string $calle, int $numero, float $lat = 0, float $lng = 0): int {
+        self::initDb();
+        self::$db->beginTransaction();
+
+        try {
+            $id = (int)$this->crear($nombre, $email, $password, $rol, '', $lat, $lng, '1');
+
+            $stmt = self::$db->prepare(
+                'INSERT INTO direcciones (id_usuario_direcc, nom_calle, num_calle) VALUES (?, ?, ?)'
+            );
+            $stmt->execute([$id, $calle, $numero]);
+
+            self::$db->commit();
+        } catch (\Throwable $e) {
+            self::$db->rollBack();
+            throw $e;
+        }
+
+        return $id;
     }
 
     /**
@@ -97,6 +122,7 @@ class Usuario extends Model {
      * @return array|null    Array asociativo con los datos del usuario o null si no existe.
      */
     public function findByEmail(string $email): array|null {
+        self::initDb();
         $stmt = self::$db->prepare(
             "SELECT * FROM {$this->table} WHERE Email = ? LIMIT 1"
         );

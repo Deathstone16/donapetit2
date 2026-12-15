@@ -26,6 +26,10 @@ if ($menuSections === null) {
                 ['label' => 'Cerrar sesion', 'url' => 'index.php?controller=Auth&action=logout'],
             ],
         ];
+
+        if (($_SESSION['user']['rol'] ?? '') !== 'admin') {
+            unset($menuSections['Admin']);
+        }
     }
 }
 

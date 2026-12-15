@@ -20,7 +20,15 @@ $loginUrl = $loginUrl ?? '#';
             <p class="mt-1 text-sm text-slate-500">Crear nueva cuenta</p>
         </div>
 
+        <?php if (!empty($error)): ?>
+            <p class="mt-6 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700"><?php echo htmlspecialchars($error, ENT_QUOTES, 'UTF-8'); ?></p>
+        <?php endif; ?>
+
         <form method="post" action="<?php echo htmlspecialchars($action, ENT_QUOTES, 'UTF-8'); ?>" class="mt-8 space-y-5">
+            <!-- Ubicacion del navegador (si la persona la permite) -->
+            <input type="hidden" name="latitud" id="latitud">
+            <input type="hidden" name="longitud" id="longitud">
+
             <div class="grid gap-5 sm:grid-cols-2">
                 <div class="sm:col-span-2">
                     <label class="text-sm font-medium text-slate-700" for="username">Nombre de usuario</label>
@@ -90,3 +98,14 @@ $loginUrl = $loginUrl ?? '#';
         </p>
     </div>
 </section>
+
+<script>
+if (navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition(function (pos) {
+        document.getElementById('latitud').value = pos.coords.latitude;
+        document.getElementById('longitud').value = pos.coords.longitude;
+    }, function (err) {
+        console.warn('No se pudo obtener la ubicacion:', err.message);
+    });
+}
+</script>

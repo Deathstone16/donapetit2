@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/controller.php';
+require_once __DIR__ . '/../model/Usuario.php';
 
 /**
  * Controlador de autenticación: login y registro.
@@ -21,8 +22,9 @@ class AuthController extends Controller
         $action = 'index.php?controller=Auth&action=authenticate';
         $registerUrl = 'index.php?controller=Auth&action=register';
         $forgotUrl = '#';
+        $error = $this->tomarError();
 
-        $this->render('auth.login', compact('action', 'registerUrl', 'forgotUrl'));
+        $this->render('auth.login', compact('action', 'registerUrl', 'forgotUrl', 'error'));
     }
 
     /**
@@ -34,8 +36,9 @@ class AuthController extends Controller
     {
         $action = 'index.php?controller=Auth&action=store';
         $loginUrl = 'index.php?controller=Auth&action=login';
+        $error = $this->tomarError();
 
-        $this->render('auth.register', compact('action', 'loginUrl'));
+        $this->render('auth.register', compact('action', 'loginUrl', 'error'));
     }
 
     /**
@@ -50,13 +53,15 @@ class AuthController extends Controller
             $this->redirect('index.php?controller=Auth&action=login');
         }
 
-        // Placeholder básico: en un proyecto real, validar credenciales y hash.
-        $username = trim((string)($_POST['username'] ?? ''));
-        $_SESSION['user'] = [
-            'name' => $username !== '' ? $username : 'Usuario',
-        ];
+        $email = trim((string)($_POST['email'] ?? ''));
+        $password = (string)($_POST['password'] ?? '');
+        $usuario = (new Usuario())->findByEmail($email);
 
-        $this->redirect('index.php?controller=Home&action=index');
+        if (!$usuario || (string)$usuario['activo'] !== '1' || !password_verify($password, $usuario['Contraseña'])) {
+            $this->volverConError('login', 'Email o contraseña incorrectos.');
+        }
+
+        $this->iniciarSesion((int)$usuario['id_usuario'], $usuario['Nombre'], $usuario['rol']);
     }
 
     /**
@@ -71,12 +76,64 @@ class AuthController extends Controller
             $this->redirect('index.php?controller=Auth&action=register');
         }
 
-        $username = trim((string)($_POST['username'] ?? ''));
-        $_SESSION['user'] = [
-            'name' => $username !== '' ? $username : 'Usuario',
-        ];
+        $nombre = trim((string)($_POST['username'] ?? ''));
+        $email = trim((string)($_POST['email'] ?? ''));
+        $password = (string)($_POST['password'] ?? '');
+        $rol = (string)($_POST['rol'] ?? '');
+        $direccion = trim((string)($_POST['calle'] ?? ''));
+
+        if ($nombre === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || $password === '') {
+            $this->volverConError('register', 'Completá nombre, un email válido y contraseña.');
+        }
+
+        // El rol admin no se puede elegir desde el formulario.
+        if (!in_array($rol, ['donante', 'receptor'], true)) {
+            $this->volverConError('register', 'Elegí un rol.');
+        }
+
+        if (!preg_match('/^(.+?)\s+(\d{1,6})$/u', $direccion, $partes)) {
+            $this->volverConError('register', 'En "Calle y numero" poné la calle seguida del número, por ejemplo: San Martin 123.');
+        }
+
+        $usuarios = new Usuario();
+
+        if ($usuarios->findByEmail($email)) {
+            $this->volverConError('register', 'Ya existe una cuenta con ese email.');
+        }
+
+        // Si no se permitió la ubicación, o llega un valor fuera de rango, se guarda 0.
+        $latitud = filter_var($_POST['latitud'] ?? '', FILTER_VALIDATE_FLOAT, ['options' => ['min_range' => -90, 'max_range' => 90]]);
+        $longitud = filter_var($_POST['longitud'] ?? '', FILTER_VALIDATE_FLOAT, ['options' => ['min_range' => -180, 'max_range' => 180]]);
+
+        $id = $usuarios->registrar(
+            $nombre, $email, $password, $rol, $partes[1], (int)$partes[2],
+            $latitud === false ? 0.0 : $latitud,
+            $longitud === false ? 0.0 : $longitud
+        );
+
+        $this->iniciarSesion($id, $nombre, $rol);
+    }
+
+    private function iniciarSesion(int $id, string $nombre, string $rol): void
+    {
+        session_regenerate_id(true);
+        $_SESSION['user'] = ['id' => $id, 'name' => $nombre, 'rol' => $rol];
 
         $this->redirect('index.php?controller=Home&action=index');
+    }
+
+    private function volverConError(string $accion, string $mensaje): void
+    {
+        $_SESSION['auth_error'] = $mensaje;
+        $this->redirect('index.php?controller=Auth&action=' . $accion);
+    }
+
+    private function tomarError(): ?string
+    {
+        $error = $_SESSION['auth_error'] ?? null;
+        unset($_SESSION['auth_error']);
+
+        return $error;
     }
 
     /**
