@@ -1,102 +1,92 @@
-// Minimal logic for map explorer: populate slider and business list
-// and reflect current radius value. No map library dependency.
+// Mapa de donantes: marcadores, lista y filtro por radio.
 (function () {
   'use strict';
 
-  function qs(selector, root) { return (root || document).querySelector(selector); }
-  function ce(tag, props) { const el = document.createElement(tag); if (props) Object.assign(el, props); return el; }
+  function crear(tag, clase, texto) {
+    var el = document.createElement(tag);
+    if (clase) el.className = clase;
+    if (texto) el.textContent = texto; // textContent: los nombres los escriben los usuarios
+    return el;
+  }
+
+  function enlace(negocio, clase) {
+    var a = crear('a', clase, negocio.nombre);
+    a.href = 'index.php?controller=Map&action=negocio&id=' + negocio.id;
+    return a;
+  }
 
   function init() {
-    var wrapper = qs('#donapp-map');
+    var wrapper = document.querySelector('#donapp-map');
     if (!wrapper) return;
 
-    var configAttr = wrapper.getAttribute('data-map-config');
-    var config = {};
-    try { config = configAttr ? JSON.parse(configAttr) : {}; } catch (e) { config = {}; }
+    var config = JSON.parse(wrapper.getAttribute('data-map-config'));
+    var input = document.querySelector('#radius');
+    var valor = document.querySelector('#radius-value');
+    var lista = document.querySelector('#business-list');
+    var centro = [config.center.lat, config.center.lng];
+    var mapa = null, capa = null, circulo = null;
 
-    var radiusInput = qs('#radius', wrapper.parentElement) || qs('#radius');
-    var radiusValue = qs('#radius-value', wrapper.parentElement) || qs('#radius-value');
-    var businessList = qs('#business-list');
-
-    var radiusMin = (config.radiusMin != null ? Number(config.radiusMin) : 0.5);
-    var radiusMax = (config.radiusMax != null ? Number(config.radiusMax) : 5);
-    var radiusStep = (config.radiusStep != null ? Number(config.radiusStep) : 0.5);
-    var radius = (config.radius != null ? Number(config.radius) : 2.5);
-
-    if (radiusInput) {
-      radiusInput.min = String(radiusMin);
-      radiusInput.max = String(radiusMax);
-      radiusInput.step = String(radiusStep);
-      radiusInput.value = String(radius);
-      if (radiusValue) radiusValue.textContent = String(radius) + ' km';
-      radiusInput.addEventListener('input', function () {
-        if (radiusValue) radiusValue.textContent = this.value + ' km';
-      });
-    }
-
-    if (businessList && Array.isArray(config.businesses)) {
-      businessList.innerHTML = '';
-      config.businesses.forEach(function (b) {
-        var li = ce('li');
-        li.className = 'flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-3';
-        var info = ce('div');
-        info.innerHTML = '<div class="text-sm font-semibold text-slate-900">' + (b.nombre || 'Negocio') + '</div>' +
-          '<div class="text-xs text-slate-600">' + (b.distancia || '-') + ' • ' + (b.detalle || '') + '</div>';
-        var dot = ce('span');
-        var status = String(b.estado || '').toLowerCase();
-        dot.className = 'h-2.5 w-2.5 rounded-full ' + (status === 'online' ? 'bg-emerald-500' : 'bg-slate-400');
-        li.appendChild(info);
-        li.appendChild(dot);
-        businessList.appendChild(li);
-      });
-    }
-
-    // Mapa real con Leaflet y OpenStreetMap
-    var mapBox = qs('#map');
-    if (mapBox && window.L && config.center) {
-      var centro = [config.center.lat, config.center.lng];
-      var map = L.map(mapBox).setView(centro, config.zoom || 14);
-      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        attribution: '&copy; OpenStreetMap'
-      }).addTo(map);
-
+    if (window.L) {
+      mapa = L.map('map').setView(centro, config.zoom);
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(mapa);
+      capa = L.layerGroup().addTo(mapa);
       if (config.tieneUbicacion) {
-        L.marker(centro).addTo(map).bindPopup('Tu ubicacion');
-        var circulo = L.circle(centro, { radius: radius * 1000 }).addTo(map);
-        if (radiusInput) {
-          radiusInput.addEventListener('input', function () {
-            circulo.setRadius(Number(this.value) * 1000);
-          });
-        }
+        L.circleMarker(centro, { radius: 8, color: '#1d4ed8', fillOpacity: 1 }).addTo(mapa).bindPopup('Tu ubicacion');
+        circulo = L.circle(centro, { radius: config.radius * 1000 }).addTo(mapa);
       }
     }
 
-    var boton = qs('#usar-ubicacion');
-    if (boton) {
-      boton.addEventListener('click', function () {
-        var estado = qs('#estado-ubicacion');
-        if (!navigator.geolocation) {
-          estado.textContent = 'Este navegador no permite obtener la ubicacion.';
-          return;
+    function dibujar() {
+      var radio = Number(input.value);
+      valor.textContent = radio + ' km';
+      lista.innerHTML = '';
+      if (capa) capa.clearLayers();
+      if (circulo) circulo.setRadius(radio * 1000);
+
+      var visibles = config.businesses.filter(function (b) { return b.km === null || b.km <= radio; });
+      visibles.forEach(function (b) {
+        var detalle = (b.km === null ? '' : b.km + ' km • ') + b.productos + (b.productos === 1 ? ' producto' : ' productos');
+        var li = crear('li', 'rounded-2xl border border-slate-200 bg-slate-50 p-3');
+        li.appendChild(enlace(b, 'text-sm font-semibold text-emerald-700 hover:underline'));
+        li.appendChild(crear('div', 'text-xs text-slate-600', detalle));
+        lista.appendChild(li);
+
+        if (capa) {
+          var globo = crear('div');
+          globo.appendChild(enlace(b, 'font-semibold'));
+          globo.appendChild(crear('div', '', detalle));
+          L.marker([b.lat, b.lng]).addTo(capa).bindPopup(globo);
         }
-        estado.textContent = 'Buscando tu ubicacion...';
-        navigator.geolocation.getCurrentPosition(function (pos) {
-          var form = qs('#form-ubicacion');
-          form.elements.latitud.value = pos.coords.latitude;
-          form.elements.longitud.value = pos.coords.longitude;
-          form.submit();
-        }, function () {
-          estado.textContent = 'No se pudo obtener la ubicacion. Revisa el permiso del navegador.';
-        });
       });
+
+      if (!visibles.length) lista.appendChild(crear('li', 'text-sm text-slate-500', 'No hay negocios con productos en este radio.'));
     }
+
+    input.min = config.radiusMin;
+    input.max = config.radiusMax;
+    input.step = config.radiusStep;
+    input.value = config.radius;
+    input.addEventListener('input', dibujar);
+    dibujar();
+
+    document.querySelector('#usar-ubicacion').addEventListener('click', function () {
+      var estado = document.querySelector('#estado-ubicacion');
+      if (!navigator.geolocation) {
+        estado.textContent = 'Este navegador no permite obtener la ubicacion.';
+        return;
+      }
+      estado.textContent = 'Buscando tu ubicacion...';
+      navigator.geolocation.getCurrentPosition(function (pos) {
+        var form = document.querySelector('#form-ubicacion');
+        form.elements.latitud.value = pos.coords.latitude;
+        form.elements.longitud.value = pos.coords.longitude;
+        form.submit();
+      }, function () {
+        estado.textContent = 'No se pudo obtener la ubicacion. Revisa el permiso del navegador.';
+      }, { enableHighAccuracy: true, timeout: 15000 });
+    });
   }
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init);
-  } else {
-    init();
-  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
 })();
-

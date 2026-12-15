@@ -8,32 +8,33 @@ $userAvatar = $userAvatar ?? ($_SESSION['user']['avatar'] ?? null);
 // Define los items del menu agrupados por secciones (usuario/admin/cuenta).
 $menuSections = $menuSections ?? null;
 if ($menuSections === null) {
-    if (isset($menuItems) && is_array($menuItems)) {
-        $menuSections = ['Menu' => $menuItems];
-    } else {
-        $menuSections = [
-            'Usuario' => [
-                ['label' => 'Inicio', 'url' => 'index.php?controller=Home&action=index'],
-                ['label' => 'Mis productos', 'url' => 'index.php?controller=Producto&action=index'],
-                ['label' => 'Registrar disponibilidad', 'url' => 'index.php?controller=Producto&action=create'],
-                ['label' => 'Mapa', 'url' => 'index.php?controller=Map&action=index'],
-            ],
-            'Admin' => [
-                ['label' => 'Panel principal', 'url' => 'index.php?controller=Admin&action=principal'],
-                ['label' => 'Catalogo de productos', 'url' => 'index.php?controller=Producto&action=catalogo'],
-                ['label' => 'Estadisticas', 'url' => 'index.php?controller=Home&action=statics'],
-            ],
-            'Cuenta' => [
-                ['label' => 'Cambiar contrasena', 'url' => 'index.php?controller=Cuenta&action=cambiarPassword'],
-                ['label' => 'Cerrar sesion', 'url' => 'index.php?controller=Auth&action=logout'],
-            ],
-        ];
+    $link = static fn(string $label, string $ruta): array => ['label' => $label, 'url' => 'index.php?controller=' . $ruta];
+    $rol = $_SESSION['user']['rol'] ?? '';
+    $inicio = $link('Inicio', 'Home&action=index');
+    $mapa = $link('Mapa', 'Map&action=index');
 
-        if (($_SESSION['user']['rol'] ?? '') !== 'admin') {
-            unset($menuSections['Admin']);
-        }
-    }
+    $menuSections = match ($rol) {
+        'donante' => ['Donante' => [$inicio, $link('Mis productos', 'Producto&action=index'), $link('Cargar producto', 'Producto&action=create'), $mapa]],
+        'receptor' => ['Receptor' => [$inicio, $mapa, $link('Notificaciones', 'Notificacion&action=index')]],
+        'admin' => ['Admin' => [
+            $inicio,
+            $link('Panel principal', 'Admin&action=principal'),
+            $link('Catalogo de productos', 'Producto&action=catalogo'),
+            $link('Radio de notificaciones', 'Admin&action=notificationSettings'),
+            $link('Estadisticas', 'Home&action=statics'),
+            $mapa,
+        ]],
+        default => [],
+    };
+
+    $menuSections['Cuenta'] = $rol === ''
+        ? [$link('Iniciar sesion', 'Auth&action=login'), $link('Registrarse', 'Auth&action=register')]
+        : [$link('Cambiar contrasena', 'Cuenta&action=cambiarPassword'), $link('Cerrar sesion', 'Auth&action=logout')];
 }
+
+// Mensaje pendiente de la accion anterior
+$flash = $_SESSION['flash'] ?? null;
+unset($_SESSION['flash']);
 
 // Obtiene la inicial del nombre de usuario para mostrar en el avatar si no hay imagen
 $initial = strtoupper(mb_substr($userName, 0, 1, 'UTF-8'));
@@ -88,15 +89,15 @@ $initial = strtoupper(mb_substr($userName, 0, 1, 'UTF-8'));
                     <div id="navDropdownMenu"
                         class="absolute right-0 top-full mt-2 w-60 overflow-hidden rounded-lg bg-white text-slate-800 shadow-xl ring-1 ring-black/5 hidden z-50">
                         <?php $sectionIndex = 0; $sectionCount = count($menuSections); ?>
-                        <?php foreach ($menuSections as $sectionLabel => $items): ?>
+                        <?php foreach ($menuSections as $sectionLabel => $enlaces): ?>
                             <div class="<?php echo $sectionIndex + 1 < $sectionCount ? 'border-b border-slate-100' : ''; ?>">
                                 <p class="px-4 pt-3 text-xs font-semibold uppercase tracking-wide text-slate-400">
                                     <?php echo htmlspecialchars($sectionLabel, ENT_QUOTES, 'UTF-8'); ?>
                                 </p>
-                                <?php foreach ($items as $item): ?>
-                                    <a href="<?php echo htmlspecialchars($item['url'], ENT_QUOTES, 'UTF-8'); ?>"
+                                <?php foreach ($enlaces as $enlace): ?>
+                                    <a href="<?php echo htmlspecialchars($enlace['url'], ENT_QUOTES, 'UTF-8'); ?>"
                                         class="block px-4 py-2 text-sm hover:bg-slate-100">
-                                        <?php echo htmlspecialchars($item['label'], ENT_QUOTES, 'UTF-8'); ?>
+                                        <?php echo htmlspecialchars($enlace['label'], ENT_QUOTES, 'UTF-8'); ?>
                                     </a>
                                 <?php endforeach; ?>
                             </div>
@@ -115,6 +116,7 @@ $initial = strtoupper(mb_substr($userName, 0, 1, 'UTF-8'));
                 </button>
 
                 <!-- Usuario -->
+                <?php if (isset($_SESSION['user'])): ?>
                 <div class="flex items-center gap-3">
                     <div class="hidden text-right leading-tight sm:block">
                         <span class="block text-xs opacity-70">Bienvenido</span>
@@ -130,21 +132,22 @@ $initial = strtoupper(mb_substr($userName, 0, 1, 'UTF-8'));
                         <?php endif; ?>
                     </div>
                 </div>
+                <?php endif; ?>
             </div>
         </nav>
 
         <!-- Menu movil (solo visible en pantallas pequenas) -->
         <div id="mobileMenu" class="absolute left-0 top-full hidden w-full border-t border-white/20 bg-brand/95 shadow-2xl z-40 md:hidden">
-            <?php foreach ($menuSections as $sectionLabel => $items): ?>
+            <?php foreach ($menuSections as $sectionLabel => $enlaces): ?>
                 <div class="px-4 py-3">
                     <p class="text-xs font-semibold uppercase tracking-wide text-white/70">
                         <?php echo htmlspecialchars($sectionLabel, ENT_QUOTES, 'UTF-8'); ?>
                     </p>
                 </div>
-                <?php foreach ($items as $item): ?>
-                    <a href="<?php echo htmlspecialchars($item['url'], ENT_QUOTES, 'UTF-8'); ?>"
+                <?php foreach ($enlaces as $enlace): ?>
+                    <a href="<?php echo htmlspecialchars($enlace['url'], ENT_QUOTES, 'UTF-8'); ?>"
                         class="block px-4 py-2 text-sm text-white hover:bg-white/15">
-                        <?php echo htmlspecialchars($item['label'], ENT_QUOTES, 'UTF-8'); ?>
+                        <?php echo htmlspecialchars($enlace['label'], ENT_QUOTES, 'UTF-8'); ?>
                     </a>
                 <?php endforeach; ?>
             <?php endforeach; ?>
@@ -153,3 +156,8 @@ $initial = strtoupper(mb_substr($userName, 0, 1, 'UTF-8'));
 
     <!-- Contenedor principal para el contenido de la pagina -->
     <main class="mx-auto w-full max-w-6xl flex-1 px-4">
+    <?php if ($flash): ?>
+        <p class="mx-auto mt-4 max-w-2xl rounded-xl px-4 py-3 text-sm <?php echo $flash['ok'] ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-700'; ?>">
+            <?php echo htmlspecialchars($flash['texto'], ENT_QUOTES, 'UTF-8'); ?>
+        </p>
+    <?php endif; ?>

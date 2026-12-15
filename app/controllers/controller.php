@@ -38,4 +38,13 @@ class Controller
         header('Location: ' . $url);
         exit;
     }
+
+    /**
+     * Redirige dejando un mensaje que se muestra en la pagina siguiente.
+     */
+    protected function volver(string $url, string $texto, bool $ok = false): void
+    {
+        $_SESSION['flash'] = ['ok' => $ok, 'texto' => $texto];
+        $this->redirect($url);
+    }
 }

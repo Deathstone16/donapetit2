@@ -63,7 +63,7 @@ $hasProducts = $totalProducts > 0;
          class="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:border-slate-400 hover:bg-slate-50">
         Ver catalogo
       </a>
-      <a href="index.php?controller=Producto&action=create"
+      <a href="index.php?controller=Producto&action=catalogo"
          class="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white shadow hover:bg-emerald-700">
         Nuevo producto
       </a>

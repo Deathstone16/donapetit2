@@ -21,9 +21,6 @@ $forgotUrl = $forgotUrl ?? '#';
         <h1 class="text-2xl font-semibold text-slate-900">DonAppetit</h1>
         <p class="mt-1 text-sm text-slate-500">Ingresar al panel</p>
 
-        <?php if (!empty($error)): ?>
-            <p class="mt-6 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700"><?php echo htmlspecialchars($error, ENT_QUOTES, 'UTF-8'); ?></p>
-        <?php endif; ?>
 
         <form method="post" action="<?php echo htmlspecialchars($action, ENT_QUOTES, 'UTF-8'); ?>" class="mt-6 space-y-4 text-left">
             <div>

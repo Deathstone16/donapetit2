@@ -41,13 +41,21 @@ if (strtolower($controller) !== 'auth') {
         exit;
     }
 
-    $soloAdmin = strtolower($controller) === 'admin'
-        || in_array($ruta, ['producto/catalogo', 'producto/storecatalogitem', 'home/statics'], true);
+    // Que rol puede entrar a cada pantalla. Lo que no esta en la lista es para cualquier usuario.
+    $permisos = [
+        'admin' => ['admin', 'estadistica', 'home/statics', 'producto/catalogo', 'producto/guardarcatalogo', 'producto/eliminarcatalogo'],
+        'donante' => ['producto/index', 'producto/create', 'producto/store', 'producto/edit', 'producto/update', 'producto/destroy'],
+        'receptor' => ['notificacion'],
+    ];
 
-    if ($soloAdmin && $_SESSION['user']['rol'] !== 'admin') {
-        http_response_code(403);
-        echo '<h2>Solo un administrador puede ver esta pagina.</h2>';
-        return;
+    foreach ($permisos as $rol => $rutas) {
+        $restringida = in_array($ruta, $rutas, true) || in_array(strtolower($controller), $rutas, true);
+
+        if ($restringida && $_SESSION['user']['rol'] !== $rol) {
+            http_response_code(403);
+            echo "<h2>Esta pagina es solo para el rol $rol.</h2>";
+            return;
+        }
     }
 }
 

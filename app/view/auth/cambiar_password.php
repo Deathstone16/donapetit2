@@ -2,9 +2,7 @@
 declare(strict_types=1);
 
 /**
- * @var array{ok:bool,texto:string}|null $mensaje
  */
-$mensaje = $mensaje ?? null;
 $campos = ['actual' => 'Contrasena actual', 'nueva' => 'Contrasena nueva', 'repetida' => 'Repetir contrasena nueva'];
 ?>
 
@@ -12,11 +10,6 @@ $campos = ['actual' => 'Contrasena actual', 'nueva' => 'Contrasena nueva', 'repe
     <div class="w-full max-w-sm rounded-3xl border border-slate-200 bg-white p-8 shadow-xl shadow-slate-900/5">
         <h1 class="text-center text-2xl font-semibold text-slate-900">Cambiar contrasena</h1>
 
-        <?php if ($mensaje): ?>
-            <p class="mt-6 rounded-xl px-4 py-3 text-sm <?php echo $mensaje['ok'] ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'; ?>">
-                <?php echo htmlspecialchars($mensaje['texto'], ENT_QUOTES, 'UTF-8'); ?>
-            </p>
-        <?php endif; ?>
 
         <form method="post" action="index.php?controller=Cuenta&action=guardarPassword" class="mt-6 space-y-4">
             <?php foreach ($campos as $nombre => $etiqueta): ?>

@@ -2,7 +2,8 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/controller.php';
-require_once __DIR__ . '/../model/Producto.php';
+require_once __DIR__ . '/../model/Stock.php';
+require_once __DIR__ . '/../model/Notificacion.php';
 
 /**
  * Controlador del panel principal de administracion.
@@ -16,7 +17,16 @@ class AdminController extends Controller
      */
     public function principal(): void
     {
-        $productos = Producto::all(500, 0);
+        $productos = array_map(static fn(array $item): array => [
+            'id_producto' => $item['id_stock'],
+            'nom_producto' => $item['nombre'] . ' - ' . $item['nom_comercial'],
+            'categoria' => $item['categoria'],
+            'unidad' => $item['unidad'],
+            'cantidad' => $item['cantidad'],
+            'fecha_vencimiento' => $item['fecha_vencimiento'],
+            'comentarios' => $item['comentarios'],
+            'estado' => $item['cantidad'] > 0 ? 'DISPONIBLE' : 'AGOTADO',
+        ], (new Stock())->listado());
         $normalizados = array_map([$this, 'normalizeProducto'], $productos);
 
         $lowStockList = $this->filterLowStock($normalizados);
@@ -42,22 +52,24 @@ class AdminController extends Controller
         );
     }
 
-    /**
-     * Muestra la configuración de notificaciones del panel.
-     *
-     * @return void
-     */
+    /** Radio general para avisar donaciones cercanas. */
     public function notificationSettings(): void
     {
-        $radioMin = 1;
-        $radioMax = 20;
-        $radioActual = 5;
-        $canales = [
-            'push' => true,
-            'email' => true,
-        ];
+        $radio = (new Notificacion())->radioPorDefecto();
+        $this->render('admin.notification_settings', compact('radio'));
+    }
 
-        $this->render('admin.notification_settings', compact('radioMin', 'radioMax', 'radioActual', 'canales'));
+    public function guardarRadio(): void
+    {
+        $url = 'index.php?controller=Admin&action=notificationSettings';
+        $km = filter_var($_POST['radio'] ?? '', FILTER_VALIDATE_FLOAT, ['options' => ['min_range' => 0.5, 'max_range' => 100]]);
+
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST' || $km === false) {
+            $this->volver($url, 'El radio va de 0.5 a 100 km.');
+        }
+
+        (new Notificacion())->guardarRadioPorDefecto($km);
+        $this->volver($url, 'Radio general guardado.', true);
     }
 
     /**
@@ -125,8 +137,8 @@ class AdminController extends Controller
             'fecha_vencimiento' => $producto['fecha_vencimiento_label'],
             'fecha_vencimiento_sort' => $producto['fecha_vencimiento_sort'],
             'comentarios' => $producto['comentarios'],
-            'url_show' => 'index.php?controller=Producto&action=show&id=' . urlencode($id),
-            'url_edit' => 'index.php?controller=Producto&action=edit&id=' . urlencode($id),
+            'url_show' => 'index.php?controller=Producto&action=catalogo',
+            'url_edit' => 'index.php?controller=Producto&action=catalogo',
         ];
     }
 
@@ -361,7 +373,7 @@ class AdminController extends Controller
                 'estado_css' => $this->resolveStatusBadgeClass($producto['estado']),
                 'status_key' => $this->resolveStatusKey($producto['estado']),
                 'meta' => $producto['fecha_vencimiento_label'],
-                'url' => 'index.php?controller=Producto&action=show&id=' . urlencode($producto['id']),
+                'url' => 'index.php?controller=Producto&action=catalogo',
             ];
         }
 
@@ -388,7 +400,7 @@ class AdminController extends Controller
                     $producto['nombre'] !== '' ? $producto['nombre'] : 'Producto sin nombre',
                     $producto['cantidad'] !== null ? (string)$producto['cantidad'] : 'sin dato'
                 ),
-                'url' => 'index.php?controller=Producto&action=edit&id=' . urlencode($producto['id']),
+                'url' => 'index.php?controller=Producto&action=catalogo',
             ];
         }
 
@@ -401,7 +413,7 @@ class AdminController extends Controller
                     $producto['nombre'] !== '' ? $producto['nombre'] : 'Producto sin nombre',
                     $producto['fecha_vencimiento_label']
                 ),
-                'url' => 'index.php?controller=Producto&action=show&id=' . urlencode($producto['id']),
+                'url' => 'index.php?controller=Producto&action=catalogo',
             ];
         }
 
