@@ -5,7 +5,7 @@ CREATE DATABASE IF NOT EXISTS donappetit
 USE donappetit;
 
 -- Para recrear sin conflictos de FKs
-SET FOREIGN_KEY_CHECKS = 0;
+SET FOREIGN_KEY_CHECKS = 0; -- desactiva las claves foraneas 
 
 -- Drops opcionales (recrear desde cero)
 DROP TABLE IF EXISTS notificaciones;
@@ -43,8 +43,8 @@ CREATE TABLE usuarios (
   Longitud       DECIMAL(11,8) NOT NULL COMMENT 'Longitud GPS.',
   activo         VARCHAR(1)   NOT NULL COMMENT '1/0 activo/inactivo.',
   PRIMARY KEY (id_usuario),
-  UNIQUE KEY uq_usuarios_email (`Email`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+  UNIQUE KEY uq_usuarios_email (`Email`) -- no permite valores repetidos
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci; -- motor que permite transacciones y fk
 
 -- categorias
 CREATE TABLE categorias (
@@ -82,7 +82,7 @@ CREATE TABLE donante (
   PRIMARY KEY (id_usu_donante),
   CONSTRAINT fk_donante_usuario
     FOREIGN KEY (id_usu_donante) REFERENCES usuarios(id_usuario)
-    ON UPDATE CASCADE ON DELETE RESTRICT
+    ON UPDATE CASCADE ON DELETE RESTRICT -- si cambia el id en la tabla padre, se actualiza en la hija. no deja borrar un registro padre si tiene hijos
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- receptor (1:1 con usuarios)
@@ -274,7 +274,7 @@ INSERT INTO unidades (nombre_unidad, abreviatura, estado) VALUES
   ('Mililitro', 'ml', 1),
   ('Unidad',    'u',  1),
   ('Paquete',   'pack', 1)
-ON DUPLICATE KEY UPDATE
+ON DUPLICATE KEY UPDATE -- hace que, si el valor único ya existe, se actualice en lugar de dar error. 
   abreviatura = VALUES(abreviatura),
   estado      = VALUES(estado);
 
