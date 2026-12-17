@@ -1,5 +1,5 @@
 <?php
-require_once "Model.php";
+require_once __DIR__ . '/model.php';
 
 /**
  * Modelo Usuario para la tabla 'usuarios'.
@@ -45,6 +45,80 @@ class Usuario extends Model {
             'Longitud'    => $lng,
             'activo'      => $activo
         ]);
+    }
+
+    /**
+     * Registra un usuario, su dirección y sus datos de rol en una sola transacción.
+     * $direccion y $perfil usan como claves los nombres de columna.
+     */
+    public function registrar(string $nombre, string $email, string $password, string $rol, string $telefono, float $lat, float $lng, array $direccion, array $perfil): int {
+        self::initDb();
+        self::$db->beginTransaction();
+
+        try {
+            $id = (int)$this->crear($nombre, $email, $password, $rol, $telefono, $lat, $lng, '1');
+
+            // Las tablas y claves salen de esta lista fija, nunca del formulario.
+            [$tabla, $clave] = $rol === 'donante'
+                ? ['donante', 'id_usu_donante']
+                : ['receptor', 'id_usu_receptor'];
+
+            $this->insertarEn('direcciones', ['id_usuario_direcc' => $id] + $direccion);
+            $this->insertarEn($tabla, [$clave => $id] + $perfil);
+
+            self::$db->commit();
+        } catch (\Throwable $e) {
+            self::$db->rollBack();
+            throw $e;
+        }
+
+        return $id;
+    }
+
+    private function insertarEn(string $tabla, array $columnas): void {
+        self::$db->prepare(sprintf(
+            'INSERT INTO %s (%s) VALUES (%s)',
+            $tabla,
+            implode(',', array_keys($columnas)),
+            implode(',', array_fill(0, count($columnas), '?'))
+        ))->execute(array_values($columnas));
+    }
+
+    /** RF-0001.3: 8 caracteres o más, una mayúscula y un punto, guión o guión bajo. */
+    public static function passwordValida(string $password): bool {
+        return preg_match('/^(?=.*\p{Lu})(?=.*[._-]).{8,}$/u', $password) === 1;
+    }
+
+    public const REGLA_PASSWORD = 'La contraseña necesita 8 caracteres o más, una mayúscula y un punto, guión o guión bajo.';
+
+    public static function tieneUbicacion(array $usuario): bool {
+        return (float)$usuario['Latitud'] != 0.0 || (float)$usuario['Longitud'] != 0.0;
+    }
+
+    /** Distancia en kilómetros entre dos filas con Latitud y Longitud. */
+    public static function distanciaKm(array $a, array $b): float {
+        $lat = deg2rad((float)$b['Latitud'] - (float)$a['Latitud']);
+        $lng = deg2rad((float)$b['Longitud'] - (float)$a['Longitud']);
+        $h = sin($lat / 2) ** 2
+            + cos(deg2rad((float)$a['Latitud'])) * cos(deg2rad((float)$b['Latitud'])) * sin($lng / 2) ** 2;
+
+        return 6371 * 2 * asin(min(1, sqrt($h)));
+    }
+
+    /**
+     * Guarda una contraseña nueva, encriptada.
+     */
+    public function cambiarPassword(int $id, string $password): bool {
+        return $this->update($id, ['Contraseña' => password_hash($password, PASSWORD_BCRYPT)]);
+    }
+
+    /**
+     * Valida una coordenada recibida del navegador. Devuelve null si no sirve.
+     */
+    public static function coordenada($valor, int $maximo): ?float {
+        $numero = filter_var($valor, FILTER_VALIDATE_FLOAT);
+
+        return $numero !== false && abs($numero) <= $maximo ? $numero : null;
     }
 
     /**
@@ -97,6 +171,7 @@ class Usuario extends Model {
      * @return array|null    Array asociativo con los datos del usuario o null si no existe.
      */
     public function findByEmail(string $email): array|null {
+        self::initDb();
         $stmt = self::$db->prepare(
             "SELECT * FROM {$this->table} WHERE Email = ? LIMIT 1"
         );

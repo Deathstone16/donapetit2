@@ -31,4 +31,32 @@ if (!method_exists($controllerInstance, $action)) {
     return;
 }
 
+// Control de acceso. Se compara en minusculas porque PHP acepta
+// nombres de clases y metodos con cualquier combinacion de mayusculas.
+$ruta = strtolower($controller . '/' . $action);
+
+if (strtolower($controller) !== 'auth') {
+    if (!isset($_SESSION['user']['id'])) {
+        header('Location: index.php?controller=Auth&action=login');
+        exit;
+    }
+
+    // Que rol puede entrar a cada pantalla. Lo que no esta en la lista es para cualquier usuario.
+    $permisos = [
+        'admin' => ['admin', 'estadistica', 'home/statics', 'producto/catalogo', 'producto/guardarcatalogo', 'producto/eliminarcatalogo'],
+        'donante' => ['producto/index', 'producto/create', 'producto/store', 'producto/edit', 'producto/update', 'producto/destroy'],
+        'receptor' => ['notificacion'],
+    ];
+
+    foreach ($permisos as $rol => $rutas) {
+        $restringida = in_array($ruta, $rutas, true) || in_array(strtolower($controller), $rutas, true);
+
+        if ($restringida && $_SESSION['user']['rol'] !== $rol) {
+            http_response_code(403);
+            echo "<h2>Esta pagina es solo para el rol $rol.</h2>";
+            return;
+        }
+    }
+}
+
 $controllerInstance->$action();

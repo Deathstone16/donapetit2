@@ -63,7 +63,7 @@ $hasProducts = $totalProducts > 0;
          class="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:border-slate-400 hover:bg-slate-50">
         Ver catalogo
       </a>
-      <a href="index.php?controller=Producto&action=create"
+      <a href="index.php?controller=Producto&action=catalogo"
          class="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white shadow hover:bg-emerald-700">
         Nuevo producto
       </a>
@@ -187,7 +187,7 @@ $hasProducts = $totalProducts > 0;
                     (string)($producto['nombre'] ?? '') . ' ' .
                     (string)($producto['categoria'] ?? '') . ' ' .
                     (string)($producto['estado'] ?? '') . ' ' .
-                    (string)($producto['comentarios'] ?? '')
+                    (string)($producto['descripcion'] ?? '')
                 ));
                 ?>
                 <tr data-low-stock-row
@@ -196,9 +196,9 @@ $hasProducts = $totalProducts > 0;
                     class="bg-white">
                   <td class="px-4 py-3 font-medium text-slate-900">
                     <?php echo htmlspecialchars((string)($producto['nombre'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>
-                    <?php if (!empty($producto['comentarios'])): ?>
+                    <?php if (!empty($producto['descripcion'])): ?>
                       <div class="text-xs text-slate-500">
-                        <?php echo htmlspecialchars((string)$producto['comentarios'], ENT_QUOTES, 'UTF-8'); ?>
+                        <?php echo htmlspecialchars((string)$producto['descripcion'], ENT_QUOTES, 'UTF-8'); ?>
                       </div>
                     <?php endif; ?>
                   </td>
@@ -259,7 +259,7 @@ $hasProducts = $totalProducts > 0;
                 (string)($producto['nombre'] ?? '') . ' ' .
                 (string)($producto['categoria'] ?? '') . ' ' .
                 (string)($producto['estado'] ?? '') . ' ' .
-                (string)($producto['comentarios'] ?? '')
+                (string)($producto['descripcion'] ?? '')
             ));
             ?>
             <div class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700 md:flex-row md:items-center md:justify-between"

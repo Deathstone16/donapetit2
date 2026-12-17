@@ -1,466 +1,182 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/controller.php';
 require_once __DIR__ . '/../model/Producto.php';
 require_once __DIR__ . '/../model/Unidad.php';
 require_once __DIR__ . '/../model/Categoria.php';
-require_once __DIR__ . '/controller.php';
+require_once __DIR__ . '/../model/Stock.php';
+require_once __DIR__ . '/../model/Notificacion.php';
 
 /**
- * Controlador responsable de las operaciones CRUD sobre productos.
+ * Productos disponibles del donante y catálogo que administra el admin.
  */
 class ProductoController extends Controller
 {
-    /**
-     * Instancia del modelo Producto utilizada para las operaciones de escritura.
-     */
-    private Producto $productoModel;
-    private Categoria $categoriaModel;
+    private const MIOS = 'index.php?controller=Producto&action=index';
+    private const CATALOGO = 'index.php?controller=Producto&action=catalogo';
 
-    /**
-     * Prepara el controlador instanciando el modelo necesario.
-     */
-    public function __construct()
-    {
-        $this->productoModel = new Producto();
-        $this->categoriaModel = new Categoria();
-    }
-
-    /**
-     * Retorna mapa de categorias [id => nombre].
-     *
-     * @return array<int,string>
-     */
-    private function getCategoriasMap(): array
-    {
-        $categorias = $this->categoriaModel->todas();
-        $map = [];
-        foreach ($categorias as $categoria) {
-            $id = (int)($categoria['id'] ?? 0);
-            if ($id <= 0) {
-                continue;
-            }
-            $map[$id] = (string)($categoria['nombre'] ?? '');
-        }
-
-        return $map;
-    }
-
-    /**
-     * Muestra un listado paginado de productos cargados por el usuario.
-     *
-     * @return void
-     */
+    /** Lo que cargó el donante que inició sesión. */
     public function index(): void
     {
-        $page = max(1, (int)($_GET['page'] ?? 1));
-        $limit = 10;
-        $offset = ($page - 1) * $limit;
+        $items = (new Stock())->listado((int)$_SESSION['user']['id']);
+        $sinUbicacion = !Usuario::tieneUbicacion((new Usuario())->find($_SESSION['user']['id']));
 
-        $productos = Producto::all($limit, $offset);
-        $this->render('products.index', compact('productos', 'page'));
+        $this->render('products.index', compact('items', 'sinUbicacion'));
     }
 
-    /**
-     * Renderiza el catalogo administrativo con filtros y ordenamientos.
-     *
-     * @return void
-     */
-    public function catalogo(): void
-    {
-        $filters = [
-            'search' => isset($_GET['search']) ? trim((string)$_GET['search']) : '',
-            'estado' => isset($_GET['estado']) ? trim((string)$_GET['estado']) : '',
-            'order' => isset($_GET['order']) && $_GET['order'] !== '' ? (string)$_GET['order'] : 'recent',
-        ];
-
-        $estadoOpciones = ['Disponible', 'Agotado', 'En revision'];
-
-        $productos = Producto::all(500, 0);
-
-        $unidadModel = new Unidad();
-        $unidades = $unidadModel->activas();
-        $nombresDisponibles = $this->productoModel->obtenerNombresDisponibles();
-        $categorias = $this->getCategoriasMap();
-
-        $this->render(
-            'admin.catalogo_de_productos',
-            compact('productos', 'filters', 'estadoOpciones', 'unidades', 'nombresDisponibles', 'categorias')
-        );
-    }
-
-    /**
-     * Presenta el formulario para crear un nuevo producto.
-     *
-     * @return void
-     */
     public function create(): void
     {
-        $unidadModel = new Unidad();
-        $unidades = $unidadModel->activas();
-        $nombresDisponibles = $this->productoModel->obtenerNombresDisponibles();
-        $categorias = $this->getCategoriasMap();
-        $this->render('products.product_load', compact('unidades', 'nombresDisponibles', 'categorias'));
+        $this->formulario(null);
     }
 
-    /**
-     * Procesa la solicitud de creacion de un nuevo producto.
-     *
-     * @return void
-     */
-    public function store(): void
-    {
-        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
-            $this->redirect('index.php?controller=Producto&action=create');
-        }
-
-        $nombre = trim($_POST['nombre'] ?? '');
-        $unidad = trim($_POST['unidad'] ?? '');
-        $cantidad = $_POST['cantidad'] ?? null;
-        $fechaVencimiento = trim($_POST['vencimiento'] ?? '');
-        $comentarios = trim($_POST['comentarios'] ?? '');
-        $categoriaIdRaw = $_POST['categoria'] ?? '';
-
-        $errores = [];
-
-        if ($nombre === '') {
-            $errores[] = 'El nombre del producto es obligatorio.';
-        }
-        if ($nombre !== '') {
-            $existentes = $this->productoModel->obtenerNombresDisponibles();
-            $toLower = static function (string $value): string {
-                return function_exists('mb_strtolower') ? mb_strtolower($value, 'UTF-8') : strtolower($value);
-            };
-            $lowerNombre = $toLower($nombre);
-            $estaCatalogo = false;
-            foreach ($existentes as $existente) {
-                if ($toLower($existente) === $lowerNombre) {
-                    $estaCatalogo = true;
-                    break;
-                }
-            }
-            if (!$estaCatalogo) {
-                $errores[] = 'El producto seleccionado no existe en el catalogo. Consulta con administracion.';
-            }
-        }
-        if ($unidad === '') {
-            $errores[] = 'La unidad es obligatoria.';
-        }
-
-        if ($cantidad === '' || $cantidad === null) {
-            $cantidad = null;
-        } else {
-            if (!ctype_digit((string)$cantidad) || (int)$cantidad <= 0) {
-                $errores[] = 'La cantidad debe ser un entero positivo.';
-            } else {
-                $cantidad = (int)$cantidad;
-            }
-        }
-
-        if ($fechaVencimiento === '') {
-            $fechaVencimiento = null;
-        } else {
-            $fecha = \DateTime::createFromFormat('Y-m-d', $fechaVencimiento);
-            if (!$fecha || $fecha->format('Y-m-d') !== $fechaVencimiento) {
-                $errores[] = 'La fecha de vencimiento no tiene un formato valido (AAAA-MM-DD).';
-            }
-        }
-
-        if ($comentarios === '') {
-            $comentarios = null;
-        }
-
-        $categoriasMap = $this->getCategoriasMap();
-        $categoriaId = null;
-        $categoriaNombre = null;
-        if ($categoriaIdRaw === '' || $categoriaIdRaw === null) {
-            $errores[] = 'La categoria es obligatoria.';
-        } elseif (!ctype_digit((string)$categoriaIdRaw)) {
-            $errores[] = 'Categoria invalida.';
-        } else {
-            $categoriaId = (int)$categoriaIdRaw;
-            if (isset($categoriasMap[$categoriaId])) {
-                $categoriaNombre = $categoriasMap[$categoriaId];
-            } else {
-                $errores[] = 'La categoria seleccionada no existe.';
-            }
-        }
-
-        if (!empty($errores)) {
-            $_SESSION['error'] = implode(' ', $errores);
-            $this->redirect('index.php?controller=Producto&action=create');
-        }
-
-        try {
-            $id = $this->productoModel->crear(
-                $nombre,
-                $unidad,
-                $cantidad,
-                $fechaVencimiento,
-                $comentarios,
-                null,
-                $categoriaId,
-                $categoriaNombre
-            );
-            $_SESSION['success'] = 'Producto creado con exito (ID: ' . $id . ').';
-        } catch (\Throwable $exception) {
-            $_SESSION['error'] = 'No se pudo crear el producto. Intenta mas tarde.';
-        }
-
-        $this->redirect('index.php?controller=Producto&action=index');
-    }
-
-    /**
-     * Muestra el detalle de un producto especifico.
-     *
-     * @return void
-     */
-    public function show(): void
-    {
-        $id = $_GET['id'] ?? null;
-        if (!$id) {
-            $this->redirect('index.php?controller=Producto&action=index');
-        }
-
-        $producto = $this->productoModel->encontrarPorId($id);
-        if (!$producto) {
-            $_SESSION['error'] = 'Producto no encontrado.';
-            $this->redirect('index.php?controller=Producto&action=index');
-        }
-
-        $this->render('products.show', compact('producto'));
-    }
-
-    /**
-     * Renderiza el formulario de edicion para un producto existente.
-     *
-     * @return void
-     */
     public function edit(): void
     {
-        $id = $_GET['id'] ?? null;
-        if (!$id) {
-            $this->redirect('index.php?controller=Producto&action=index');
-        }
-
-        $producto = $this->productoModel->encontrarPorId($id);
-        if (!$producto) {
-            $_SESSION['error'] = 'Producto no encontrado.';
-            $this->redirect('index.php?controller=Producto&action=index');
-        }
-        $unidadModel = new Unidad();
-        $unidades = $unidadModel->activas();
-        $nombresDisponibles = $this->productoModel->obtenerNombresDisponibles();
-        $categorias = $this->getCategoriasMap();
-        $this->render('products.edit', compact('producto', 'unidades', 'nombresDisponibles', 'categorias'));
+        $this->formulario($this->propio($_GET['id'] ?? 0));
     }
 
-    /**
-     * Actualiza un producto existente con los datos enviados por el formulario.
-     *
-     * @return void
-     */
+    public function store(): void
+    {
+        $this->guardar(null);
+    }
+
     public function update(): void
     {
-        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
-            $this->redirect('index.php?controller=Producto&action=index');
-        }
-
-        $id = $_POST['id'] ?? null;
-        $nombre = trim($_POST['nombre'] ?? '');
-        $unidad = trim($_POST['unidad'] ?? '');
-        $cantidad = $_POST['cantidad'] ?? null;
-        $fechaVencimiento = trim($_POST['vencimiento'] ?? '');
-        $comentarios = trim($_POST['comentarios'] ?? '');
-        $estado = isset($_POST['estado']) ? trim($_POST['estado']) : null;
-        $categoriaIdRaw = $_POST['categoria'] ?? '';
-
-        if (!$id) {
-            $_SESSION['error'] = 'Identificador de producto invalido.';
-            $this->redirect('index.php?controller=Producto&action=index');
-        }
-
-        $errores = [];
-
-        if ($nombre === '') {
-            $errores[] = 'El nombre del producto es obligatorio.';
-        }
-        if ($nombre !== '') {
-            $existentes = $this->productoModel->obtenerNombresDisponibles();
-            $toLower = static function (string $value): string {
-                return function_exists('mb_strtolower') ? mb_strtolower($value, 'UTF-8') : strtolower($value);
-            };
-            $lowerNombre = $toLower($nombre);
-            $estaCatalogo = false;
-            foreach ($existentes as $existente) {
-                if ($toLower($existente) === $lowerNombre) {
-                    $estaCatalogo = true;
-                    break;
-                }
-            }
-            if (!$estaCatalogo) {
-                $errores[] = 'El producto seleccionado no existe en el catalogo. Consulta con administracion.';
-            }
-        }
-        if ($unidad === '') {
-            $errores[] = 'La unidad es obligatoria.';
-        }
-
-        if ($cantidad === '' || $cantidad === null) {
-            $cantidad = null;
-        } else {
-            if (!ctype_digit((string)$cantidad) || (int)$cantidad <= 0) {
-                $errores[] = 'La cantidad debe ser un entero positivo.';
-            } else {
-                $cantidad = (int)$cantidad;
-            }
-        }
-
-        if ($fechaVencimiento === '') {
-            $fechaVencimiento = null;
-        } else {
-            $fecha = \DateTime::createFromFormat('Y-m-d', $fechaVencimiento);
-            if (!$fecha || $fecha->format('Y-m-d') !== $fechaVencimiento) {
-                $errores[] = 'La fecha de vencimiento no tiene un formato valido (AAAA-MM-DD).';
-            }
-        }
-
-        if ($comentarios === '') {
-            $comentarios = null;
-        }
-
-        if ($estado === '') {
-            $estado = null;
-        }
-
-        $categoriasMap = $this->getCategoriasMap();
-        $categoriaId = null;
-        $categoriaNombre = null;
-        if ($categoriaIdRaw === '' || $categoriaIdRaw === null) {
-            $errores[] = 'La categoria es obligatoria.';
-        } elseif (!ctype_digit((string)$categoriaIdRaw)) {
-            $errores[] = 'Categoria invalida.';
-        } else {
-            $categoriaId = (int)$categoriaIdRaw;
-            if (isset($categoriasMap[$categoriaId])) {
-                $categoriaNombre = $categoriasMap[$categoriaId];
-            } else {
-                $errores[] = 'La categoria seleccionada no existe.';
-            }
-        }
-
-        if (!empty($errores)) {
-            $_SESSION['error'] = implode(' ', $errores);
-            $this->redirect('index.php?controller=Producto&action=edit&id=' . urlencode((string)$id));
-        }
-
-        $ok = $this->productoModel->actualizarProducto(
-            $id,
-            $nombre,
-            $unidad,
-            $cantidad,
-            $fechaVencimiento,
-            $comentarios,
-            $estado,
-            $categoriaId,
-            $categoriaNombre
-        );
-
-        $_SESSION['success'] = $ok ? 'Producto actualizado.' : 'No se pudo actualizar.';
-        $this->redirect('index.php?controller=Producto&action=index');
+        $this->guardar($this->propio($_POST['id'] ?? 0));
     }
 
-    /**
-     * Elimina un producto por su identificador.
-     *
-     * @return void
-     */
     public function destroy(): void
     {
-        $id = $_GET['id'] ?? null;
-        if ($id && $this->productoModel->eliminarPorId($id)) {
-            $_SESSION['success'] = 'Producto eliminado.';
-        } else {
-            $_SESSION['error'] = 'No se pudo eliminar el producto.';
-        }
-
-        $this->redirect('index.php?controller=Producto&action=index');
+        $this->soloPost(self::MIOS);
+        (new Stock())->delete($this->propio($_POST['id'] ?? 0)['id_stock']);
+        $this->volver(self::MIOS, 'Producto eliminado.', true);
     }
 
-    /**
-     * Permite al administrador agregar un nuevo producto base al catalogo.
-     */
-    public function storeCatalogItem(): void
+    public function catalogo(): void
     {
-        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
-            $this->redirect('index.php?controller=Producto&action=catalogo');
+        $productos = Producto::all(500, 0);
+        usort($productos, static fn($a, $b) => strcasecmp($a['nom_producto'], $b['nom_producto']));
+        $editar = isset($_GET['id']) ? (new Producto())->encontrarPorId($_GET['id']) : null;
+        $unidades = (new Unidad())->activas();
+        $categorias = (new Categoria())->todas();
+
+        $this->render('admin.catalogo_de_productos', compact('productos', 'editar', 'unidades', 'categorias'));
+    }
+
+    /** Alta o modificación de un producto del catálogo. */
+    public function guardarCatalogo(): void
+    {
+        $this->soloPost(self::CATALOGO);
+
+        $id = (int)($_POST['id'] ?? 0);
+        $nombre = trim((string)($_POST['nombre'] ?? ''));
+        $unidad = trim((string)($_POST['unidad'] ?? ''));
+        $categorias = array_column((new Categoria())->todas(), 'nombre', 'id');
+        $categoria = (int)($_POST['categoria'] ?? 0);
+
+        if ($nombre === '' || mb_strlen($nombre) > 80 || !in_array($unidad, array_column((new Unidad())->activas(), 'abreviatura'), true) || !isset($categorias[$categoria])) {
+            $this->volver(self::CATALOGO, 'Completá nombre, categoría y unidad.');
         }
 
-        $nombre = trim($_POST['nombre_catalogo'] ?? '');
-        $unidad = trim($_POST['unidad_catalogo'] ?? '');
-        $comentarios = trim($_POST['comentarios_catalogo'] ?? '');
-        $categoriaIdRaw = $_POST['categoria_catalogo'] ?? '';
-
-        $errores = [];
-
-        if ($nombre === '') {
-            $errores[] = 'El nombre del producto es obligatorio.';
-        }
-
-        if ($unidad === '') {
-            $errores[] = 'Debes seleccionar una unidad.';
-        }
-
-        $existentes = $this->productoModel->obtenerNombresDisponibles();
-        $toLower = static function (string $value): string {
-            return function_exists('mb_strtolower') ? mb_strtolower($value, 'UTF-8') : strtolower($value);
-        };
-        $lowerNombre = $toLower($nombre);
-        foreach ($existentes as $existente) {
-            if ($toLower($existente) === $lowerNombre) {
-                $errores[] = 'Ya existe un producto con ese nombre en el catalogo.';
-                break;
+        foreach (Producto::all(1000, 0) as $otro) {
+            if ($otro['id_producto'] !== $id && mb_strtolower($otro['nom_producto']) === mb_strtolower($nombre)) {
+                $this->volver(self::CATALOGO, 'Ya existe un producto con ese nombre.');
             }
         }
 
-        $categoriasMap = $this->getCategoriasMap();
-        $categoriaId = null;
-        $categoriaNombre = null;
-        if ($categoriaIdRaw === '' || $categoriaIdRaw === null) {
-            $errores[] = 'Debes seleccionar una categoria.';
-        } elseif (!ctype_digit((string)$categoriaIdRaw)) {
-            $errores[] = 'Categoria invalida.';
+        $producto = new Producto();
+
+        if ($id > 0) {
+            $producto->actualizarProducto($id, $nombre, $unidad, null, null, null, null, $categoria, $categorias[$categoria]);
         } else {
-            $categoriaId = (int)$categoriaIdRaw;
-            if (isset($categoriasMap[$categoriaId])) {
-                $categoriaNombre = $categoriasMap[$categoriaId];
-            } else {
-                $errores[] = 'La categoria seleccionada no existe.';
-            }
+            $producto->crear($nombre, $unidad, null, null, null, 'DISPONIBLE', $categoria, $categorias[$categoria]);
         }
 
-        if (!empty($errores)) {
-            $_SESSION['error'] = implode(' ', $errores);
-            $this->redirect('index.php?controller=Producto&action=catalogo');
-        }
+        $this->volver(self::CATALOGO, 'Catálogo actualizado.', true);
+    }
+
+    public function eliminarCatalogo(): void
+    {
+        $this->soloPost(self::CATALOGO);
 
         try {
-            $this->productoModel->crear(
-                $nombre,
-                $unidad,
-                null,
-                null,
-                $comentarios === '' ? null : $comentarios,
-                'DISPONIBLE',
-                $categoriaId,
-                $categoriaNombre
-            );
-            $_SESSION['success'] = 'Producto agregado al catalogo.';
-        } catch (\Throwable $exception) {
-            $_SESSION['error'] = 'No se pudo agregar el producto al catalogo.';
+            (new Producto())->eliminarPorId((int)($_POST['id'] ?? 0));
+        } catch (\PDOException $e) {
+            $this->volver(self::CATALOGO, 'No se puede eliminar: hay donantes con ese producto cargado.');
         }
 
-        $this->redirect('index.php?controller=Producto&action=catalogo');
+        $this->volver(self::CATALOGO, 'Producto eliminado del catálogo.', true);
     }
 
+    private function formulario(?array $item): void
+    {
+        $catalogo = Producto::all(1000, 0);
+        usort($catalogo, static fn($a, $b) => strcasecmp($a['nom_producto'], $b['nom_producto']));
+
+        $this->render('products.product_load', compact('item', 'catalogo'));
+    }
+
+    private function guardar(?array $item): void
+    {
+        $this->soloPost(self::MIOS);
+
+        $donante = (int)$_SESSION['user']['id'];
+        $formulario = 'index.php?controller=Producto&action=' . ($item ? 'edit&id=' . $item['id_stock'] : 'create');
+        $producto = (new Producto())->encontrarPorId((int)($_POST['producto'] ?? 0));
+        $cantidad = filter_var($_POST['cantidad'] ?? '', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 100000]]);
+        $vencimiento = trim((string)($_POST['vencimiento'] ?? ''));
+        $fecha = \DateTime::createFromFormat('Y-m-d', $vencimiento);
+
+        if (!$producto || $cantidad === false) {
+            $this->volver($formulario, 'Elegí un producto del catálogo y una cantidad entera mayor que cero.');
+        }
+
+        if (!$fecha || $fecha->format('Y-m-d') !== $vencimiento || $vencimiento < date('Y-m-d')) {
+            $this->volver($formulario, 'La fecha de vencimiento no puede estar vacía ni ser anterior a hoy.');
+        }
+
+        $stock = new Stock();
+        $stock->asegurarDonante($donante);
+        $datos = [
+            'id_producto' => $producto['id_producto'],
+            'cantidad' => $cantidad,
+            'fecha_vencimiento' => $vencimiento,
+            'descripcion' => mb_substr(trim((string)($_POST['descripcion'] ?? '')), 0, 255),
+            'update_at' => date('Y-m-d H:i:s'),
+        ];
+
+        if ($item) {
+            $stock->update($item['id_stock'], $datos);
+            $this->volver(self::MIOS, 'Producto actualizado.', true);
+        }
+
+        $stock->insert($datos + ['id_donante' => $donante, 'create_at' => date('Y-m-d H:i:s')]);
+
+        $avisados = (new Notificacion())->publicar(
+            $donante,
+            $stock->listado($donante)[0]['nom_comercial'],
+            "$cantidad {$producto['unidad']} de {$producto['nom_producto']}"
+        );
+
+        $this->volver(self::MIOS, "Producto publicado. Receptores avisados: $avisados.", true);
+    }
+
+    /** El registro pedido, solo si es del donante que inició sesión. */
+    private function propio($id): array
+    {
+        $item = (new Stock())->find((int)$id);
+
+        if (!$item || (int)$item['id_donante'] !== (int)$_SESSION['user']['id']) {
+            $this->volver(self::MIOS, 'Producto no encontrado.');
+        }
+
+        return $item;
+    }
+
+    private function soloPost(string $url): void
+    {
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+            $this->redirect($url);
+        }
+    }
 }

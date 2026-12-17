@@ -12,18 +12,18 @@ class Producto extends Model
     protected string $pk = 'id_productos';
 
     /**
-     * Genera un payload serializado para guardar en la columna comentario.
+     * Genera un payload serializado para guardar en la columna descripcion.
      *
      * @param array<string,mixed> $data
      */
-    private function encodeComentario(array $data): string
+    private function encodeDescripcion(array $data): string
     {
         $defaults = [
             'nom_producto' => '',
             'unidad' => '',
             'cantidad' => null,
             'fecha_vencimiento' => null,
-            'comentarios' => null,
+            'descripcion' => null,
             'estado' => 'DISPONIBLE',
             'categoria' => null,
             'categoria_id' => null,
@@ -36,7 +36,7 @@ class Producto extends Model
     }
 
     /**
-     * Decodifica la columna comentario y normaliza el arreglo resultante.
+     * Decodifica la columna descripcion y normaliza el arreglo resultante.
      *
      * @param array<string,mixed> $row
      * @return array<string,mixed>
@@ -44,8 +44,8 @@ class Producto extends Model
     private function normalizeRow(array $row): array
     {
         $decoded = [];
-        if (isset($row['comentario']) && is_string($row['comentario'])) {
-            $decoded = json_decode($row['comentario'], true) ?: [];
+        if (isset($row['descripcion']) && is_string($row['descripcion'])) {
+            $decoded = json_decode($row['descripcion'], true) ?: [];
         }
 
         if (!is_array($decoded)) {
@@ -57,7 +57,7 @@ class Producto extends Model
             'unidad' => '',
             'cantidad' => null,
             'fecha_vencimiento' => null,
-            'comentarios' => null,
+            'descripcion' => null,
             'estado' => 'DISPONIBLE',
             'categoria_id' => null,
             'categoria' => null,
@@ -73,8 +73,8 @@ class Producto extends Model
             $data['fecha_vencimiento'] = null;
         }
 
-        if ($data['comentarios'] === '') {
-            $data['comentarios'] = null;
+        if ($data['descripcion'] === '') {
+            $data['descripcion'] = null;
         }
 
         if ($data['categoria_id'] !== null) {
@@ -114,14 +114,14 @@ class Producto extends Model
     }
 
     /**
-     * Crea un nuevo producto almacenando los datos en formato JSON dentro de comentario.
+     * Crea un nuevo producto almacenando los datos en formato JSON dentro de descripcion.
      */
     public function crear(
         string $nombre,
         string $unidad,
         ?int $cantidad = null,
         ?string $fechaVencimiento = null,
-        ?string $comentarios = null,
+        ?string $descripcion = null,
         ?string $estado = null,
         ?int $categoriaId = null,
         ?string $categoriaNombre = null
@@ -129,12 +129,12 @@ class Producto extends Model
         self::initDb();
 
         $now = (new \DateTimeImmutable('now'))->format('Y-m-d H:i:s');
-        $comment = $this->encodeComentario([
+        $comment = $this->encodeDescripcion([
             'nom_producto' => $nombre,
             'unidad' => $unidad,
             'cantidad' => $cantidad,
             'fecha_vencimiento' => $fechaVencimiento,
-            'comentarios' => $comentarios,
+            'descripcion' => $descripcion,
             'estado' => $estado ?? 'DISPONIBLE',
             'categoria_id' => $categoriaId,
             'categoria' => $categoriaNombre,
@@ -143,7 +143,7 @@ class Producto extends Model
         return $this->insert([
             'create_at' => $now,
             'update_at' => $now,
-            'comentario' => $comment,
+            'descripcion' => $comment,
         ]);
     }
 
@@ -156,7 +156,7 @@ class Producto extends Model
         string $unidad,
         ?int $cantidad = null,
         ?string $fechaVencimiento = null,
-        ?string $comentarios = null,
+        ?string $descripcion = null,
         ?string $estado = null,
         ?int $categoriaId = null,
         ?string $categoriaNombre = null
@@ -174,7 +174,7 @@ class Producto extends Model
         $decoded['unidad'] = $unidad;
         $decoded['cantidad'] = $cantidad;
         $decoded['fecha_vencimiento'] = $fechaVencimiento;
-        $decoded['comentarios'] = $comentarios;
+        $decoded['descripcion'] = $descripcion;
         if ($estado !== null) {
             $decoded['estado'] = $estado;
         }
@@ -188,7 +188,7 @@ class Producto extends Model
         $now = (new \DateTimeImmutable('now'))->format('Y-m-d H:i:s');
 
         return $this->update($id, [
-            'comentario' => $this->encodeComentario($decoded),
+            'descripcion' => $this->encodeDescripcion($decoded),
             'update_at' => $now,
         ]);
     }

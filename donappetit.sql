@@ -5,9 +5,11 @@ CREATE DATABASE IF NOT EXISTS donappetit
 USE donappetit;
 
 -- Para recrear sin conflictos de FKs
-SET FOREIGN_KEY_CHECKS = 0;
+SET FOREIGN_KEY_CHECKS = 0; -- desactiva las claves foraneas 
 
 -- Drops opcionales (recrear desde cero)
+DROP TABLE IF EXISTS notificaciones;
+DROP TABLE IF EXISTS configuracion;
 DROP TABLE IF EXISTS stock_productos_donacion;
 DROP TABLE IF EXISTS estadistica;
 DROP TABLE IF EXISTS stock_productos;
@@ -41,8 +43,8 @@ CREATE TABLE usuarios (
   Longitud       DECIMAL(11,8) NOT NULL COMMENT 'Longitud GPS.',
   activo         VARCHAR(1)   NOT NULL COMMENT '1/0 activo/inactivo.',
   PRIMARY KEY (id_usuario),
-  UNIQUE KEY uq_usuarios_email (`Email`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+  UNIQUE KEY uq_usuarios_email (`Email`) -- no permite valores repetidos
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci; -- motor que permite transacciones y fk
 
 -- categorias
 CREATE TABLE categorias (
@@ -68,7 +70,7 @@ CREATE TABLE productos (
   id_productos INT(11) NOT NULL AUTO_INCREMENT COMMENT 'ID producto.',
   create_at    DATETIME NOT NULL COMMENT 'Creación.',
   update_at    DATETIME NOT NULL COMMENT 'Última mod.',
-  comentario   VARCHAR(255) NOT NULL COMMENT 'Marca, empaque, etc.',
+  descripcion  VARCHAR(255) NOT NULL COMMENT 'Marca, empaque, etc.',
   PRIMARY KEY (id_productos)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
@@ -80,7 +82,7 @@ CREATE TABLE donante (
   PRIMARY KEY (id_usu_donante),
   CONSTRAINT fk_donante_usuario
     FOREIGN KEY (id_usu_donante) REFERENCES usuarios(id_usuario)
-    ON UPDATE CASCADE ON DELETE RESTRICT
+    ON UPDATE CASCADE ON DELETE RESTRICT -- si cambia el id en la tabla padre, se actualiza en la hija. no deja borrar un registro padre si tiene hijos
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- receptor (1:1 con usuarios)
@@ -272,7 +274,7 @@ INSERT INTO unidades (nombre_unidad, abreviatura, estado) VALUES
   ('Mililitro', 'ml', 1),
   ('Unidad',    'u',  1),
   ('Paquete',   'pack', 1)
-ON DUPLICATE KEY UPDATE
+ON DUPLICATE KEY UPDATE -- hace que, si el valor único ya existe, se actualice en lugar de dar error. 
   abreviatura = VALUES(abreviatura),
   estado      = VALUES(estado);
 
@@ -289,6 +291,50 @@ INSERT INTO categorias (nombre) VALUES
   ('Granos y Cereales')
 ON DUPLICATE KEY UPDATE
   nombre = VALUES(nombre);
+
+-- Cambios sobre la base original. Se puede ejecutar mas de una vez.
+
+ALTER TABLE direcciones
+  ADD COLUMN IF NOT EXISTS piso          VARCHAR(10)  NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS departamento  VARCHAR(10)  NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS entre_calles  VARCHAR(100) NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS ciudad        VARCHAR(50)  NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS provincia     VARCHAR(50)  NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS codigo_postal VARCHAR(10)  NOT NULL DEFAULT '';
+
+ALTER TABLE productos
+  CHANGE COLUMN IF EXISTS comentario descripcion VARCHAR(255) NOT NULL COMMENT 'Marca, empaque, etc.';
+
+ALTER TABLE stock_productos
+  CHANGE COLUMN IF EXISTS comentarios descripcion VARCHAR(255) NOT NULL DEFAULT '';
+
+ALTER TABLE stock_productos
+  ADD COLUMN IF NOT EXISTS fecha_vencimiento DATE NULL,
+  ADD COLUMN IF NOT EXISTS descripcion VARCHAR(255) NOT NULL DEFAULT '';
+
+ALTER TABLE codigo_verificacion
+  ADD COLUMN IF NOT EXISTS codigo   VARCHAR(255) NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS intentos TINYINT NOT NULL DEFAULT 0;
+
+ALTER TABLE receptor ADD COLUMN IF NOT EXISTS radio_km DECIMAL(4,1) NULL;
+
+CREATE TABLE IF NOT EXISTS notificaciones (
+  id_notificacion INT(11) NOT NULL AUTO_INCREMENT,
+  id_usuario      INT(11) NOT NULL,
+  id_donante      INT(11) NOT NULL,
+  mensaje         VARCHAR(255) NOT NULL,
+  leida           TINYINT(1) NOT NULL DEFAULT 0,
+  create_at       DATETIME NOT NULL,
+  PRIMARY KEY (id_notificacion),
+  CONSTRAINT fk_notif_usuario FOREIGN KEY (id_usuario) REFERENCES usuarios(id_usuario) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE IF NOT EXISTS configuracion (
+  clave VARCHAR(50)  NOT NULL PRIMARY KEY,
+  valor VARCHAR(100) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+INSERT IGNORE INTO configuracion (clave, valor) VALUES ('radio_km', '5');
 
 -- Volver a activar checks de FK
 SET FOREIGN_KEY_CHECKS = 1;

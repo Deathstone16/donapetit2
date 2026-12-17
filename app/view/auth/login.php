@@ -21,10 +21,11 @@ $forgotUrl = $forgotUrl ?? '#';
         <h1 class="text-2xl font-semibold text-slate-900">DonAppetit</h1>
         <p class="mt-1 text-sm text-slate-500">Ingresar al panel</p>
 
+
         <form method="post" action="<?php echo htmlspecialchars($action, ENT_QUOTES, 'UTF-8'); ?>" class="mt-6 space-y-4 text-left">
             <div>
-                <label for="username" class="text-sm font-medium text-slate-700">Nombre de usuario</label>
-                <input id="username" name="username" type="text" required autocomplete="username"
+                <label for="email" class="text-sm font-medium text-slate-700">Email</label>
+                <input id="email" name="email" type="email" required autocomplete="email"
                     class="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
             </div>
 
